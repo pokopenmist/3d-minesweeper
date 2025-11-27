@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Minesweeper</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #0a0a0f;
+            overflow: hidden;
+            color: #e0e0e0;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .header {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        .title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #00f5ff 0%, #ff00e5 50%, #00ff9d 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 245, 255, 0.5);
+            letter-spacing: 0.3em;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 0.9rem;
+            color: #888;
+            letter-spacing: 0.5em;
+            text-transform: uppercase;
+        }
+        
+        .stats-panel {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            background: rgba(10, 10, 20, 0.85);
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 180px;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+        }
+        
+        .stat-item {
+            margin-bottom: 15px;
+        }
+        
+        .stat-label {
+            font-size: 0.75rem;
+            color: #00f5ff;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            margin-bottom: 5px;
+        }
+        
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        
+        .stat-value.mines {
+            color: #ff00e5;
+        }
+        
+        .stat-value.flags {
+            color: #00ff9d;
+        }
+        
+        .controls-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            pointer-events: auto;
+        }
+        
+        .btn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #00f5ff 0%, #0099ff 100%);
+            color: #000;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 245, 255, 0.4);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            color: #00f5ff;
+            border: 1px solid rgba(0, 245, 255, 0.5);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(0, 245, 255, 0.1);
+            border-color: #00f5ff;
+        }
+        
+        .help-panel {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(10, 10, 20, 0.85);
+            border: 1px solid rgba(255, 0, 229, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 220px;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+        }
+        
+        .help-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: #ff00e5;
+            margin-bottom: 15px;
+            letter-spacing: 0.1em;
+        }
+        
+        .help-item {
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        
+        .help-item span {
+            color: #fff;
+            font-weight: 500;
+        }
+        
+        .game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: auto;
+            display: none;
+        }
+        
+        .game-message.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+        
+        .message-box {
+            background: rgba(10, 10, 20, 0.95);
+            border: 2px solid;
+            border-radius: 20px;
+            padding: 40px 60px;
+            backdrop-filter: blur(20px);
+        }
+        
+        .message-box.win {
+            border-color: #00ff9d;
+            box-shadow: 0 0 60px rgba(0, 255, 157, 0.3);
+        }
+        
+        .message-box.lose {
+            border-color: #ff0055;
+            box-shadow: 0 0 60px rgba(255, 0, 85, 0.3);
+        }
+        
+        .message-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+        }
+        
+        .message-box.win .message-title {
+            color: #00ff9d;
+        }
+        
+        .message-box.lose .message-title {
+            color: #ff0055;
+        }
+        
+        .message-subtitle {
+            font-size: 1.1rem;
+            color: #888;
+            margin-bottom: 30px;
+        }
+        
+
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Orbitron', sans-serif;
+            color: #00f5ff;
+            font-size: 1.2rem;
+            letter-spacing: 0.3em;
+        }
+        
+        .grid-glow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(ellipse at 20% 80%, rgba(0, 245, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(255, 0, 229, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-glow"></div>
+    <div id="container">
+        <div class="loading" id="loading">INITIALIZING...</div>
+        
+        <div class="ui-overlay" id="ui">
+            <div class="header">
+                <div class="title">MINESWEEPER</div>
+                <div class="subtitle">3D Edition</div>
+            </div>
+            
+            <div class="stats-panel">
+                <div class="stat-item">
+                    <div class="stat-label">Time</div>
+                    <div class="stat-value" id="timer">0:00</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Mines</div>
+                    <div class="stat-value mines" id="mines">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Flags</div>
+                    <div class="stat-value flags" id="flags">0</div>
+                </div>
+            </div>
+            
+            <div class="help-panel">
+                <div class="help-title">Controls</div>
+                <div class="help-item"><span>左クリック</span> - セルを開く</div>
+                <div class="help-item"><span>右クリック</span> - フラグを立てる</div>
+                <div class="help-item"><span>ドラッグ</span> - 回転</div>
+                <div class="help-item"><span>スクロール</span> - ズーム</div>
+            </div>
+            
+
+            
+            <div class="controls-panel">
+                <button class="btn btn-primary" id="newGame">New Game</button>
+                <button class="btn btn-secondary" id="resetView">Reset View</button>
+            </div>
+            
+            <div class="game-message" id="gameMessage">
+                <div class="message-box" id="messageBox">
+                    <div class="message-title" id="messageTitle">VICTORY</div>
+                    <div class="message-subtitle" id="messageSubtitle">You cleared all mines!</div>
+                    <button class="btn btn-primary" id="playAgain">Play Again</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Game Configuration
+        let GRID_SIZE = 5;
+        let MINE_COUNT = 25;
+        const CELL_SIZE = 1;
+        const CELL_GAP = 0.15;
+        
+        // Game State
+        let cells = [];
+        let gameOver = false;
+        let gameWon = false;
+        let gameStarted = false;
+        let flagCount = 0;
+        let revealedCount = 0;
+        let timerInterval = null;
+        let seconds = 0;
+        
+        // Three.js Variables
+        let scene, camera, renderer, raycaster, mouse;
+        let cubeGroup;
+        let hoveredCell = null;
+        
+        // Number colors
+        const numberColors = [
+            null,
+            '#00f5ff', // 1 - cyan
+            '#00ff9d', // 2 - green
+            '#ff00e5', // 3 - pink
+            '#ffaa00', // 4 - orange
+            '#ff0055', // 5 - red
+            '#00ffff', // 6 - bright cyan
+            '#ff77ff', // 7 - light pink
+            '#ffffff'  // 8 - white
+        ];
+        
+        // Create number textures
+        function createNumberTexture(number) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            
+            // Background
+            ctx.fillStyle = '#0d0d15';
+            ctx.fillRect(0, 0, 128, 128);
+            
+            // Border glow
+            const color = numberColors[number] || '#ffffff';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(4, 4, 120, 120);
+            
+            // Number with glow
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 15;
+            ctx.font = 'bold 80px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(number.toString(), 64, 68);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // Create empty revealed texture
+        function createEmptyTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#0a0a10';
+            ctx.fillRect(0, 0, 128, 128);
+            
+            ctx.strokeStyle = '#222233';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(4, 4, 120, 120);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // Create mine texture
+        function createMineTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            
+            // Background
+            ctx.fillStyle = '#1a0010';
+            ctx.fillRect(0, 0, 128, 128);
+            
+            // Mine circle
+            ctx.fillStyle = '#ff0055';
+            ctx.shadowColor = '#ff0055';
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(64, 64, 35, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Spikes
+            ctx.strokeStyle = '#ff0055';
+            ctx.lineWidth = 6;
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(64 + Math.cos(angle) * 30, 64 + Math.sin(angle) * 30);
+                ctx.lineTo(64 + Math.cos(angle) * 50, 64 + Math.sin(angle) * 50);
+                ctx.stroke();
+            }
+            
+            // Center highlight
+            ctx.fillStyle = '#ff5588';
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            ctx.arc(54, 54, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // Create flag texture
+        function createFlagTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            
+            // Background
+            ctx.fillStyle = '#001a10';
+            ctx.fillRect(0, 0, 128, 128);
+            
+            ctx.shadowColor = '#00ff9d';
+            ctx.shadowBlur = 15;
+            
+            // Pole
+            ctx.fillStyle = '#00ff9d';
+            ctx.fillRect(58, 25, 6, 80);
+            
+            // Flag
+            ctx.beginPath();
+            ctx.moveTo(64, 25);
+            ctx.lineTo(100, 45);
+            ctx.lineTo(64, 65);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Base
+            ctx.fillRect(45, 100, 38, 8);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // Create hidden cell texture
+        function createHiddenTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            
+            // Gradient background
+            const gradient = ctx.createLinearGradient(0, 0, 128, 128);
+            gradient.addColorStop(0, '#1a1a2e');
+            gradient.addColorStop(1, '#16162a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 128, 128);
+            
+            // Border
+            ctx.strokeStyle = '#2a2a4e';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(4, 4, 120, 120);
+            
+            // Inner highlight
+            ctx.strokeStyle = '#3a3a5e';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(8, 8, 112, 112);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // Pre-generate textures
+        const textures = {
+            hidden: createHiddenTexture(),
+            empty: createEmptyTexture(),
+            mine: createMineTexture(),
+            flag: createFlagTexture(),
+            numbers: [null]
+        };
+        
+        // Generate number textures
+        for (let i = 1; i <= 26; i++) {
+            textures.numbers[i] = createNumberTexture(i);
+        }
+        
+        // Initialize
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0f);
+            scene.fog = new THREE.Fog(0x0a0a0f, 15, 35);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(8, 8, 8);
+            camera.lookAt(0, 0, 0);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('container').appendChild(renderer.domElement);
+            
+            // Raycaster
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+            scene.add(ambientLight);
+            
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            mainLight.position.set(10, 20, 10);
+            mainLight.castShadow = true;
+            scene.add(mainLight);
+            
+            const fillLight = new THREE.PointLight(0x00f5ff, 0.4, 25);
+            fillLight.position.set(-8, 8, -8);
+            scene.add(fillLight);
+            
+            const backLight = new THREE.PointLight(0xff00e5, 0.3, 25);
+            backLight.position.set(8, -8, 8);
+            scene.add(backLight);
+            
+            // Create game
+            createGame();
+            
+            // Controls
+            setupControls();
+            
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('click', onClick);
+            document.addEventListener('contextmenu', onRightClick);
+            
+            document.getElementById('newGame').addEventListener('click', newGame);
+            document.getElementById('playAgain').addEventListener('click', newGame);
+            document.getElementById('resetView').addEventListener('click', resetView);
+            
+
+            
+            // Hide loading
+            document.getElementById('loading').style.display = 'none';
+            
+            // Start animation
+            animate();
+        }
+        
+        function createGame() {
+            // Clear previous game
+            if (cubeGroup) {
+                scene.remove(cubeGroup);
+            }
+            cells = [];
+            
+            cubeGroup = new THREE.Group();
+            scene.add(cubeGroup);
+            
+            const offset = (GRID_SIZE - 1) * (CELL_SIZE + CELL_GAP) / 2;
+            
+            // Create cells
+            for (let x = 0; x < GRID_SIZE; x++) {
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    for (let z = 0; z < GRID_SIZE; z++) {
+                        const cell = createCell(x, y, z, offset);
+                        cells.push(cell);
+                        cubeGroup.add(cell.mesh);
+                    }
+                }
+            }
+            
+            // Place mines
+            placeMines();
+            
+            // Calculate adjacent mines
+            calculateAdjacentMines();
+            
+            // Update UI
+            updateUI();
+        }
+        
+        function createCell(x, y, z, offset) {
+            const geometry = new THREE.BoxGeometry(CELL_SIZE * 0.9, CELL_SIZE * 0.9, CELL_SIZE * 0.9);
+            
+            // Create materials for all 6 faces with the hidden texture
+            const materials = [];
+            for (let i = 0; i < 6; i++) {
+                materials.push(new THREE.MeshPhongMaterial({
+                    map: textures.hidden,
+                    transparent: true,
+                    opacity: 0.95,
+                    shininess: 80
+                }));
+            }
+            
+            const mesh = new THREE.Mesh(geometry, materials);
+            
+            mesh.position.set(
+                x * (CELL_SIZE + CELL_GAP) - offset,
+                y * (CELL_SIZE + CELL_GAP) - offset,
+                z * (CELL_SIZE + CELL_GAP) - offset
+            );
+            
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            
+            const cell = {
+                mesh,
+                x, y, z,
+                isMine: false,
+                isRevealed: false,
+                isFlagged: false,
+                adjacentMines: 0
+            };
+            
+            mesh.userData.cell = cell;
+            
+            return cell;
+        }
+        
+        function placeMines() {
+            let placed = 0;
+            while (placed < MINE_COUNT) {
+                const index = Math.floor(Math.random() * cells.length);
+                if (!cells[index].isMine) {
+                    cells[index].isMine = true;
+                    placed++;
+                }
+            }
+        }
+        
+        function calculateAdjacentMines() {
+            cells.forEach(cell => {
+                if (cell.isMine) return;
+                
+                let count = 0;
+                getNeighbors(cell).forEach(neighbor => {
+                    if (neighbor.isMine) count++;
+                });
+                cell.adjacentMines = count;
+            });
+        }
+        
+        function getNeighbors(cell) {
+            const neighbors = [];
+            
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dz = -1; dz <= 1; dz++) {
+                        if (dx === 0 && dy === 0 && dz === 0) continue;
+                        
+                        const nx = cell.x + dx;
+                        const ny = cell.y + dy;
+                        const nz = cell.z + dz;
+                        
+                        if (nx >= 0 && nx < GRID_SIZE &&
+                            ny >= 0 && ny < GRID_SIZE &&
+                            nz >= 0 && nz < GRID_SIZE) {
+                            const neighbor = cells.find(c => 
+                                c.x === nx && c.y === ny && c.z === nz
+                            );
+                            if (neighbor) neighbors.push(neighbor);
+                        }
+                    }
+                }
+            }
+            
+            return neighbors;
+        }
+        
+        function revealCell(cell) {
+            if (cell.isRevealed || cell.isFlagged || gameOver) return;
+            
+            if (!gameStarted) {
+                gameStarted = true;
+                startTimer();
+            }
+            
+            cell.isRevealed = true;
+            revealedCount++;
+            
+            if (cell.isMine) {
+                // Game Over - show mine
+                updateCellTexture(cell, textures.mine);
+                gameOver = true;
+                endGame(false);
+                revealAllMines();
+                return;
+            }
+            
+            // Update cell appearance
+            updateCellAppearance(cell);
+            
+            // Auto-reveal if no adjacent mines
+            if (cell.adjacentMines === 0) {
+                getNeighbors(cell).forEach(neighbor => {
+                    setTimeout(() => revealCell(neighbor), 30);
+                });
+            }
+            
+            // Check win condition
+            checkWin();
+        }
+        
+        function updateCellTexture(cell, texture) {
+            const materials = [];
+            for (let i = 0; i < 6; i++) {
+                materials.push(new THREE.MeshPhongMaterial({
+                    map: texture,
+                    transparent: true,
+                    opacity: 0.95,
+                    shininess: 80
+                }));
+            }
+            cell.mesh.material = materials;
+        }
+        
+        function updateCellAppearance(cell) {
+            if (cell.adjacentMines > 0) {
+                updateCellTexture(cell, textures.numbers[cell.adjacentMines]);
+            } else {
+                updateCellTexture(cell, textures.empty);
+                // Make empty cells smaller
+                cell.mesh.scale.set(0.4, 0.4, 0.4);
+            }
+        }
+        
+        function toggleFlag(cell) {
+            if (cell.isRevealed || gameOver) return;
+            
+            cell.isFlagged = !cell.isFlagged;
+            
+            if (cell.isFlagged) {
+                updateCellTexture(cell, textures.flag);
+                flagCount++;
+            } else {
+                updateCellTexture(cell, textures.hidden);
+                flagCount--;
+            }
+            
+            updateUI();
+        }
+        
+        function revealAllMines() {
+            cells.forEach(cell => {
+                if (cell.isMine && !cell.isFlagged) {
+                    updateCellTexture(cell, textures.mine);
+                }
+            });
+        }
+        
+        function checkWin() {
+            const totalCells = GRID_SIZE * GRID_SIZE * GRID_SIZE;
+            const nonMineCells = totalCells - MINE_COUNT;
+            
+            if (revealedCount === nonMineCells) {
+                gameOver = true;
+                gameWon = true;
+                endGame(true);
+            }
+        }
+        
+        function endGame(won) {
+            stopTimer();
+            
+            const messageEl = document.getElementById('gameMessage');
+            const boxEl = document.getElementById('messageBox');
+            const titleEl = document.getElementById('messageTitle');
+            const subtitleEl = document.getElementById('messageSubtitle');
+            
+            if (won) {
+                boxEl.className = 'message-box win';
+                titleEl.textContent = 'VICTORY';
+                subtitleEl.textContent = `Time: ${formatTime(seconds)}`;
+            } else {
+                boxEl.className = 'message-box lose';
+                titleEl.textContent = 'GAME OVER';
+                subtitleEl.textContent = 'You hit a mine!';
+            }
+            
+            messageEl.classList.add('show');
+        }
+        
+        function newGame() {
+            gameOver = false;
+            gameWon = false;
+            gameStarted = false;
+            flagCount = 0;
+            revealedCount = 0;
+            seconds = 0;
+            stopTimer();
+            
+            document.getElementById('gameMessage').classList.remove('show');
+            document.getElementById('timer').textContent = '0:00';
+            
+            createGame();
+            resetView();
+        }
+        
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                seconds++;
+                document.getElementById('timer').textContent = formatTime(seconds);
+            }, 1000);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+        
+        function formatTime(s) {
+            const mins = Math.floor(s / 60);
+            const secs = s % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function updateUI() {
+            document.getElementById('mines').textContent = MINE_COUNT;
+            document.getElementById('flags').textContent = flagCount;
+        }
+        
+        // Controls
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let dragDistance = 0;
+        
+        function setupControls() {
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                if (e.button === 0) {
+                    isDragging = true;
+                    dragDistance = 0;
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+            
+            renderer.domElement.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('mouseleave', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if (isDragging && cubeGroup) {
+                    const deltaMove = {
+                        x: e.clientX - previousMousePosition.x,
+                        y: e.clientY - previousMousePosition.y
+                    };
+                    
+                    dragDistance += Math.abs(deltaMove.x) + Math.abs(deltaMove.y);
+                    
+                    cubeGroup.rotation.x += deltaMove.y * 0.005;
+                    cubeGroup.rotation.y += deltaMove.x * 0.005;
+                    
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+            
+            renderer.domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = 0.5;
+                camera.position.multiplyScalar(1 + e.deltaY * 0.001 * zoomSpeed);
+                
+                // Clamp zoom
+                const dist = camera.position.length();
+                if (dist < 5) camera.position.setLength(5);
+                if (dist > 25) camera.position.setLength(25);
+            }, { passive: false });
+        }
+        
+        function resetView() {
+            if (cubeGroup) {
+                cubeGroup.rotation.set(0, 0, 0);
+            }
+            camera.position.set(8, 8, 8);
+            camera.lookAt(0, 0, 0);
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            // Raycast for hover
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(cubeGroup ? cubeGroup.children : []);
+            
+            // Reset previous hover
+            if (hoveredCell && !hoveredCell.isRevealed && !hoveredCell.isFlagged) {
+                // Reset scale
+                hoveredCell.mesh.scale.set(1, 1, 1);
+            }
+            
+            if (intersects.length > 0 && !isDragging) {
+                const cell = intersects[0].object.userData.cell;
+                if (cell && !cell.isRevealed && !cell.isFlagged) {
+                    cell.mesh.scale.set(1.1, 1.1, 1.1);
+                    hoveredCell = cell;
+                    document.body.style.cursor = 'pointer';
+                } else {
+                    hoveredCell = null;
+                    document.body.style.cursor = 'default';
+                }
+            } else {
+                hoveredCell = null;
+                document.body.style.cursor = isDragging ? 'grabbing' : 'default';
+            }
+        }
+        
+        function onClick(event) {
+            if (!cubeGroup || dragDistance > 5) return;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(cubeGroup.children);
+            
+            if (intersects.length > 0) {
+                const cell = intersects[0].object.userData.cell;
+                if (cell) {
+                    revealCell(cell);
+                }
+            }
+        }
+        
+        function onRightClick(event) {
+            event.preventDefault();
+            if (!cubeGroup) return;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(cubeGroup.children);
+            
+            if (intersects.length > 0) {
+                const cell = intersects[0].object.userData.cell;
+                if (cell) {
+                    toggleFlag(cell);
+                }
+            }
+        }
+        
+        // Animation
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Slow auto rotation when not interacting
+            if (cubeGroup && !isDragging && !gameOver) {
+                cubeGroup.rotation.y += 0.001;
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Start
+        init();
+    </script>
+</body>
+</html>
